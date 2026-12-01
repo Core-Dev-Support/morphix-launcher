@@ -5211,9 +5211,8 @@ private var editModeOpenedAt = 0L
 
     private fun hideDrawerKeyboard() {
         val et = binding.searchEditText
-        if (et.hasFocus()) {
-            et.clearFocus()
-        }
+        if (!et.hasFocus()) return
+        et.clearFocus()
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
         imm?.hideSoftInputFromWindow(et.windowToken, 0)
     }

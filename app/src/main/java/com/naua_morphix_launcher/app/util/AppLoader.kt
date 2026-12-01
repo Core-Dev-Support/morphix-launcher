@@ -50,9 +50,30 @@ object AppLoader {
 
     /** Грубая оценка размера Drawable в байтах, чтобы не удерживать десятки мегабайт иконок. */
     private fun approxDrawableBytes(d: Drawable): Int {
+        if (d is android.graphics.drawable.BitmapDrawable) {
+            return d.bitmap?.allocationByteCount ?: 1024
+        }
         val w = (if (d.intrinsicWidth > 0) d.intrinsicWidth else 96).coerceIn(1, 1024)
         val h = (if (d.intrinsicHeight > 0) d.intrinsicHeight else 96).coerceIn(1, 1024)
         return w * h * 4 + 16 // ARGB_8888 + заголовок объекта
+    }
+
+    /**
+     * Растеризует нормализованную иконку в BitmapDrawable единого размера на фоновом потоке.
+     * Это убирает многослойную отрисовку AdaptiveIconDrawable и гарантирует одинаковый
+     * intrinsicWidth/Height у всех иконок — ImageView.setImageDrawable() больше не вызывает requestLayout() при скролле.
+     */
+    private fun rasterizeIcon(context: Context, drawable: Drawable): Drawable {
+        val sizePx = (72 * context.resources.displayMetrics.density).toInt().coerceIn(128, 216)
+        return try {
+            val bmp = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            drawable.setBounds(0, 0, sizePx, sizePx)
+            drawable.draw(canvas)
+            android.graphics.drawable.BitmapDrawable(context.resources, bmp)
+        } catch (e: Exception) {
+            drawable
+        }
     }
 
     /**
@@ -95,7 +116,7 @@ object AppLoader {
                                     // Легаси-иконки на тарелку Gwen: иначе они «врастают»
                                     // в края сквиркла и выглядят крупнее адаптивных соседей.
                                     if (icon != null) {
-                                        icon = IconNormalizer.normalize(icon)
+                                        icon = rasterizeIcon(context, IconNormalizer.normalize(icon))
                                         iconCache.put(sig, icon)
                                     }
                                 }
@@ -159,7 +180,7 @@ object AppLoader {
                     if (icon != null) {
                         // Та же нормализация оптического размера, что выше:
                         // фолбэк-ветка иначе показывала legacy-иконки «огромными».
-                        icon = IconNormalizer.normalize(icon)
+                        icon = rasterizeIcon(context, IconNormalizer.normalize(icon))
                         iconCache.put(sig, icon)
                     }
                 }
