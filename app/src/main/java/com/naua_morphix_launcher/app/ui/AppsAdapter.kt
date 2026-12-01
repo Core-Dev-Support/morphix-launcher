@@ -597,7 +597,10 @@ class AppsAdapter(
                 binding.appIcon.shapeAppearanceModel = cachedShapeModel
             }
 
-            binding.cloneBadge.visibility = if (item.isSecondSpace) View.VISIBLE else View.GONE
+            val cloneVis = if (item.isSecondSpace) View.VISIBLE else View.GONE
+            if (binding.cloneBadge.visibility != cloneVis) {
+                binding.cloneBadge.visibility = cloneVis
+            }
             renderBadge(item)
 
             downRawX = 0f
@@ -607,9 +610,14 @@ class AppsAdapter(
         private fun renderBadge(item: AppItem) {
             val unreadCount = badgeCounts[item.packageName] ?: 0
             if (unreadCount > 0) {
-                binding.notificationBadge.visibility = View.VISIBLE
-                binding.notificationBadge.text = if (unreadCount > 99) "99+" else unreadCount.toString()
-            } else {
+                if (binding.notificationBadge.visibility != View.VISIBLE) {
+                    binding.notificationBadge.visibility = View.VISIBLE
+                }
+                val text = if (unreadCount > 99) "99+" else unreadCount.toString()
+                if (binding.notificationBadge.text != text) {
+                    binding.notificationBadge.text = text
+                }
+            } else if (binding.notificationBadge.visibility != View.GONE) {
                 binding.notificationBadge.visibility = View.GONE
             }
         }

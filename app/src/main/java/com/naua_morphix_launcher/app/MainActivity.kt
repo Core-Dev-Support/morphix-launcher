@@ -672,14 +672,14 @@ class MainActivity : AppCompatActivity() {
         if (currentGlm != null) {
             if (currentGlm.spanCount != columns) {
                 currentGlm.spanCount = columns
-                currentGlm.initialPrefetchItemCount = columns * 2
             }
+            currentGlm.initialPrefetchItemCount = columns * 3
         } else {
             setupAppDrawer()
         }
         drawerAppsAdapter.spanCount = columns
-        binding.appsRecyclerView.setItemViewCacheSize(columns)
-        binding.appsRecyclerView.recycledViewPool.setMaxRecycledViews(AppsAdapter.VIEW_TYPE_APP, 24)
+        binding.appsRecyclerView.setItemViewCacheSize(columns * 4)
+        binding.appsRecyclerView.recycledViewPool.setMaxRecycledViews(AppsAdapter.VIEW_TYPE_APP, 36)
 
         drawerAppsAdapter.updateConfig(
             shape = currentSettings.iconShape,
@@ -1120,7 +1120,9 @@ private fun isLowEndDevice(): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // Отслеживаем свайп вниз для закрытия шторки ТОЛЬКО если список уже в самом верху
-                    drawerSwipeTracking = !binding.appsRecyclerView.canScrollVertically(-1)
+                    // и касание не попало на панель алфавитного скролла справа
+                    val onAlphabetBar = isPointInsideView(ev.rawX, ev.rawY, binding.alphabetIndexView)
+                    drawerSwipeTracking = !onAlphabetBar && !binding.appsRecyclerView.canScrollVertically(-1)
                     drawerSwipeStartX = ev.rawX
                     drawerSwipeStartY = ev.rawY
                     drawerSwipeStartTime = SystemClock.uptimeMillis()
@@ -1133,7 +1135,7 @@ private fun isLowEndDevice(): Boolean {
                             // Пользователь листает список вниз (палец движется вверх) —
                             // окончательно выключаем отслеживание шторки, не мешая скроллу RecyclerView!
                             drawerSwipeTracking = false
-                        } else if (dy > 45 * density && dy > Math.abs(dx) * 1.25f) {
+                        } else if (dy > 32 * density && dy > Math.abs(dx) * 1.3f) {
                             drawerSwipeTracking = false
                             val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
                             super.dispatchTouchEvent(cancel)
@@ -3199,6 +3201,7 @@ private fun isLowEndDevice(): Boolean {
                 .translationY(0f)
                 .setDuration(240)
                 .setInterpolator(DecelerateInterpolator())
+                .withLayer()
                 .start()
             binding.homeViewPager.animate()
                 .scaleX(0.94f)
@@ -3206,6 +3209,7 @@ private fun isLowEndDevice(): Boolean {
                 .alpha(0.85f)
                 .setDuration(240)
                 .setInterpolator(DecelerateInterpolator())
+                .withLayer()
                 .start()
         } else {
             binding.glassAppDrawer.translationY = 0f
@@ -3217,11 +3221,14 @@ private fun isLowEndDevice(): Boolean {
 
     private fun closeAppDrawer() {
         if (binding.glassAppDrawer.visibility != View.VISIBLE) return
+        hideDrawerKeyboard()
+        binding.tvAlphabetBubble.visibility = View.GONE
         if (currentSettings.smoothAnimations) {
             val screenHeight = resources.displayMetrics.heightPixels.toFloat().coerceAtLeast(1200f)
             binding.glassAppDrawer.animate()
                 .translationY(screenHeight)
                 .setDuration(200)
+                .withLayer()
                 .withEndAction {
                     binding.glassAppDrawer.visibility = View.GONE
                 }
@@ -3232,6 +3239,7 @@ private fun isLowEndDevice(): Boolean {
                 .alpha(1.0f)
                 .setDuration(200)
                 .setInterpolator(DecelerateInterpolator())
+                .withLayer()
                 .withEndAction { setDockInteractionEnabled(true) }
                 .start()
         } else {
@@ -5189,18 +5197,39 @@ private var editModeOpenedAt = 0L
         }
     }
 
+    private var activeDrawerCategory: Int = R.id.chipCatAll
+    private var currentDrawerVisibleApps: List<AppItem> = emptyList()
+    private val drawerScreenLoc = IntArray(2)
+
+    private fun isPointInsideView(rawX: Float, rawY: Float, view: View): Boolean {
+        if (view.visibility != View.VISIBLE) return false
+        view.getLocationOnScreen(drawerScreenLoc)
+        val x = rawX - drawerScreenLoc[0]
+        val y = rawY - drawerScreenLoc[1]
+        return x >= 0 && x <= view.width && y >= 0 && y <= view.height
+    }
+
+    private fun hideDrawerKeyboard() {
+        val et = binding.searchEditText
+        if (et.hasFocus()) {
+            et.clearFocus()
+        }
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(et.windowToken, 0)
+    }
+
     private fun setupAppDrawer() {
         val columns = drawerColumnCount()
         val gridLayoutManager = GridLayoutManager(this, columns).apply {
             isItemPrefetchEnabled = true
-            initialPrefetchItemCount = columns
+            initialPrefetchItemCount = columns * 3
         }
         binding.appsRecyclerView.layoutManager = gridLayoutManager
         binding.appsRecyclerView.itemAnimator = null
         binding.appsRecyclerView.setHasFixedSize(true)
         binding.appsRecyclerView.isNestedScrollingEnabled = false
-        binding.appsRecyclerView.setItemViewCacheSize(columns)
-        binding.appsRecyclerView.recycledViewPool.setMaxRecycledViews(AppsAdapter.VIEW_TYPE_APP, 24)
+        binding.appsRecyclerView.setItemViewCacheSize(columns * 4)
+        binding.appsRecyclerView.recycledViewPool.setMaxRecycledViews(AppsAdapter.VIEW_TYPE_APP, 36)
         (binding.appsRecyclerView.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
             ?.supportsChangeAnimations = false
 
@@ -5225,18 +5254,73 @@ private var editModeOpenedAt = 0L
         )
         binding.appsRecyclerView.adapter = drawerAppsAdapter
 
+        // Скрываем клавиатуру при начале скролла, чтобы IME не дёргала insets
+        binding.appsRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    hideDrawerKeyboard()
+                }
+            }
+        })
+
+        // Быстрый алфавитный скролл с пузырьком текущей буквы (как в HyperOS / MIUI)
+        binding.alphabetIndexView.onLetterSelected = { letter, centerY ->
+            hideDrawerKeyboard()
+            val pos = currentDrawerVisibleApps.indexOfFirst { drawerIndexChar(it.label) == letter }
+            if (pos != -1) {
+                (binding.appsRecyclerView.layoutManager as? GridLayoutManager)
+                    ?.scrollToPositionWithOffset(pos, 0)
+            }
+            binding.tvAlphabetBubble.text = letter
+            if (binding.tvAlphabetBubble.visibility != View.VISIBLE) {
+                binding.tvAlphabetBubble.visibility = View.VISIBLE
+            }
+            val bubbleH = binding.tvAlphabetBubble.height.takeIf { it > 0 }
+                ?: (56 * resources.displayMetrics.density).toInt()
+            val maxY = (binding.appsRecyclerView.height - bubbleH).coerceAtLeast(0).toFloat()
+            binding.tvAlphabetBubble.translationY = (centerY - bubbleH / 2f).coerceIn(0f, maxY)
+        }
+        binding.alphabetIndexView.onScrubEnd = {
+            binding.tvAlphabetBubble.visibility = View.GONE
+        }
+
+        // Категории в меню приложений
+        binding.chipGroupCategory.setOnCheckedStateChangeListener { _, checkedIds ->
+            activeDrawerCategory = checkedIds.firstOrNull() ?: R.id.chipCatAll
+            applyDrawerFilters()
+            binding.appsRecyclerView.scrollToPosition(0)
+        }
+
         // Предварительное наполнение пула переиспользования (pre-warm):
         // исключает инфляцию XML во время пользовательского скролла сетки!
+        val prewarmCount = (columns * 6).coerceIn(20, 32)
         binding.appsRecyclerView.post {
             try {
                 val pool = binding.appsRecyclerView.recycledViewPool
-                for (i in 0 until 12) {
+                for (i in 0 until prewarmCount) {
                     val vh = drawerAppsAdapter.createViewHolder(binding.appsRecyclerView, AppsAdapter.VIEW_TYPE_APP)
                     pool.putRecycledView(vh)
                 }
             } catch (e: Exception) {
                 // fall through
             }
+        }
+    }
+
+    private fun drawerIndexChar(label: String): String {
+        val ch = label.trimStart().firstOrNull()?.uppercaseChar() ?: return "#"
+        return if (ch.isLetter()) ch.toString() else "#"
+    }
+
+    private fun matchesDrawerCategory(packageName: String, chipId: Int): Boolean {
+        if (chipId == R.id.chipCatAll) return true
+        val cat = getAppCategory(packageName) ?: return false
+        return when (chipId) {
+            R.id.chipCatSocial -> cat == "Соцсети" || cat == "Новости"
+            R.id.chipCatGames -> cat == "Игры"
+            R.id.chipCatMedia -> cat == "Музыка" || cat == "Видео" || cat == "Фото"
+            R.id.chipCatTools -> cat == "Инструменты" || cat == "Навигация" || cat == "Спец. возможности"
+            else -> true
         }
     }
 
@@ -5249,12 +5333,7 @@ private var editModeOpenedAt = 0L
 
     private fun filterAppsBySpace(isSecond: Boolean) {
         isSecondSpaceActive = isSecond
-        val secondSpacePackages = prefsManager.getSecondSpacePackages()
-        val visibleApps = allApps.filter {
-            !currentSettings.hiddenPackages.contains(it.packageName) &&
-            (it.isSecondSpace == isSecond || (isSecond && it.packageName in secondSpacePackages))
-        }
-        drawerAppsAdapter.submitList(visibleApps)
+        applyDrawerFilters()
     }
 
     private fun openAppInfoSmoothly(item: AppItem) {
@@ -5400,8 +5479,17 @@ private var editModeOpenedAt = 0L
     }
 
     private fun setupSearch() {
+        binding.btnClearSearch.setOnClickListener {
+            binding.searchEditText.setText("")
+        }
+
         binding.searchEditText.addTextChangedListener { editable ->
-            val query = editable?.toString()?.trim()?.lowercase(Locale.getDefault()) ?: ""
+            val rawText = editable?.toString() ?: ""
+            val clearVis = if (rawText.isNotEmpty()) View.VISIBLE else View.GONE
+            if (binding.btnClearSearch.visibility != clearVis) {
+                binding.btnClearSearch.visibility = clearVis
+            }
+            val query = rawText.trim().lowercase(Locale.getDefault())
             // пустой запрос отдаём сразу, чтобы очистка поля была мгновенной
             if (query.isEmpty()) {
                 searchDebounceHandler.removeCallbacks(searchDebounceRunnable)
@@ -5438,18 +5526,37 @@ private var editModeOpenedAt = 0L
         attachTactileFeedback(binding.btnWebSearch)
     }
 
+    private fun applyDrawerFilters(
+        query: String = binding.searchEditText.text?.toString()?.trim()?.lowercase(Locale.getDefault()) ?: ""
+    ) {
+        filterApps(query)
+    }
+
     private fun filterApps(query: String) {
         // читаем prefs один раз, а не на каждый элемент в предикате:
         // filterApps зовётся на каждый символ поиска по 100-300 приложениям
         val hidden = currentSettings.hiddenPackages
         val secondSpacePkgs = prefsManager.getSecondSpacePackages()
-        val spaceFiltered = allApps.filter {
+        val catChipId = activeDrawerCategory
+        val filtered = allApps.filter {
             it.packageName !in hidden &&
-            (it.isSecondSpace == isSecondSpaceActive || (isSecondSpaceActive && it.packageName in secondSpacePkgs))
+            (it.isSecondSpace == isSecondSpaceActive || (isSecondSpaceActive && it.packageName in secondSpacePkgs)) &&
+            matchesDrawerCategory(it.packageName, catChipId) &&
+            (query.isEmpty() || it.label.lowercase(Locale.getDefault()).contains(query))
+        }
+
+        currentDrawerVisibleApps = filtered
+        drawerAppsAdapter.submitList(filtered)
+
+        if (query.isEmpty() && filtered.size >= 10) {
+            val letters = filtered.map { drawerIndexChar(it.label) }.distinct()
+            binding.alphabetIndexView.setLetters(letters)
+        } else {
+            binding.alphabetIndexView.setLetters(emptyList())
+            binding.tvAlphabetBubble.visibility = View.GONE
         }
 
         if (query.isEmpty()) {
-            drawerAppsAdapter.submitList(spaceFiltered)
             if (binding.btnWebSearch.visibility == View.VISIBLE) {
                 if (currentSettings.smoothAnimations) {
                     binding.btnWebSearch.animate()
@@ -5468,10 +5575,6 @@ private var editModeOpenedAt = 0L
                 }
             }
         } else {
-            val filtered = spaceFiltered.filter {
-                it.label.lowercase(Locale.getDefault()).contains(query)
-            }
-            drawerAppsAdapter.submitList(filtered)
             if (filtered.isEmpty()) {
                 binding.btnWebSearch.text = "Искать \"$query\" в Google"
                 if (binding.btnWebSearch.visibility != View.VISIBLE) {

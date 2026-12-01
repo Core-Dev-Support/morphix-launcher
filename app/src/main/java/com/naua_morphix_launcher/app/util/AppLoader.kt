@@ -25,7 +25,7 @@ object AppLoader {
      * Иконки — растеризованные Drawable, на xxxhdpi это ~0.5 МБ каждая,
      * поэтому 150 штук держали бы ~86 МБ и никогда бы не вытеснялись.
      */
-    private const val ICON_CACHE_BYTES = 8 * 1024 * 1024
+    private const val ICON_CACHE_BYTES = 24 * 1024 * 1024
 
     private val iconCache = object : LruCache<String, Drawable>(ICON_CACHE_BYTES) {
         override fun sizeOf(key: String, value: Drawable): Int = approxDrawableBytes(value)

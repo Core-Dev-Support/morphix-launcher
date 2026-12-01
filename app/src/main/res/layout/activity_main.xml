@@ -85,17 +85,19 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="48dp">
 
             <!-- Поисковая строка "Жидкое стекло" -->
-            <LinearLayout android:id="@+id/searchContainer" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginBottom="8dp" android:background="@drawable/glass_search_background" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="16dp">
+            <LinearLayout android:id="@+id/searchContainer" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginBottom="8dp" android:background="@drawable/glass_search_background" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="12dp">
 
                 <ImageView android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="@null" android:src="@drawable/ic_search" app:tint="#B3FFFFFF" />
 
                 <EditText android:id="@+id/searchEditText" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="12dp" android:layout_weight="1" android:background="@null" android:hint="@string/search_apps_hint" android:imeOptions="actionSearch" android:inputType="text" android:maxLines="1" android:textColor="#FFFFFF" android:textColorHint="#80FFFFFF" android:textSize="15sp" />
+
+                <ImageButton android:id="@+id/btnClearSearch" android:layout_width="32dp" android:layout_height="32dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Очистить поиск" android:padding="6dp" android:src="@android:drawable/ic_menu_close_clear_cancel" android:visibility="gone" app:tint="#CCFFFFFF" />
             </LinearLayout>
 
             <!-- Переключатель: Основное пространство / Второе пространство -->
-            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginBottom="8dp" android:scrollbars="none">
+            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginBottom="4dp" android:scrollbars="none">
 
-                <com.google.android.material.chip.ChipGroup android:id="@+id/chipGroupSpace" android:layout_width="wrap_content" android:layout_height="wrap_content" app:singleSelection="true">
+                <com.google.android.material.chip.ChipGroup android:id="@+id/chipGroupSpace" android:layout_width="wrap_content" android:layout_height="wrap_content" app:selectionRequired="true" app:singleSelection="true">
 
                     <com.google.android.material.chip.Chip android:id="@+id/chipPrimarySpace" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:text="Моё пространство" />
 
@@ -103,11 +105,35 @@
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 
+            <!-- Категории приложений (как в HyperOS / Xiaomi Launcher) -->
+            <HorizontalScrollView android:id="@+id/categoryScrollView" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginBottom="6dp" android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup android:id="@+id/chipGroupCategory" android:layout_width="wrap_content" android:layout_height="wrap_content" app:selectionRequired="true" app:singleLine="true" app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip android:id="@+id/chipCatAll" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:text="Все" />
+
+                    <com.google.android.material.chip.Chip android:id="@+id/chipCatSocial" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Общение" />
+
+                    <com.google.android.material.chip.Chip android:id="@+id/chipCatGames" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Игры" />
+
+                    <com.google.android.material.chip.Chip android:id="@+id/chipCatMedia" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Медиа" />
+
+                    <com.google.android.material.chip.Chip android:id="@+id/chipCatTools" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Инструменты" />
+                </com.google.android.material.chip.ChipGroup>
+            </HorizontalScrollView>
+
             <!-- Кнопка поиска в Google/браузере, если приложение не найдено -->
             <com.google.android.material.button.MaterialButton android:id="@+id/btnWebSearch" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginBottom="12dp" android:text="Искать в Google" android:textColor="#FFFFFF" android:visibility="gone" app:cornerRadius="20dp" app:icon="@drawable/ic_search" app:iconTint="#FFFFFF" />
 
-            <!-- Сетка всех приложений -->
-            <androidx.recyclerview.widget.RecyclerView android:id="@+id/appsRecyclerView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false" android:overScrollMode="never" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="48dp" />
+            <!-- Сетка всех приложений + алфавитный быстрый скролл -->
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/appsRecyclerView" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:overScrollMode="never" android:paddingStart="12dp" android:paddingEnd="26dp" android:paddingBottom="48dp" />
+
+                <com.naua_morphix_launcher.app.views.AlphabetIndexView android:id="@+id/alphabetIndexView" android:layout_width="24dp" android:layout_height="match_parent" android:layout_gravity="end|center_vertical" android:layout_marginTop="8dp" android:layout_marginEnd="4dp" android:layout_marginBottom="32dp" />
+
+                <TextView android:id="@+id/tvAlphabetBubble" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="end|top" android:layout_marginEnd="44dp" android:background="@drawable/glass_search_background" android:elevation="12dp" android:gravity="center" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:visibility="gone" tools:text="А" />
+            </FrameLayout>
 
         </LinearLayout>
 
